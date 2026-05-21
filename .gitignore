@@ -1,0 +1,13 @@
+# Yerel veritabanı ayarları (şifre içerebilir)
+includes/config.php
+
+# IDE ve OS
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+desktop.ini
+
+# Geçici dosyalar
+*.log
+*.tmp

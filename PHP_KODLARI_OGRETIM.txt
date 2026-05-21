@@ -1,0 +1,1080 @@
+================================================================================
+                    BUTİK STOK SİSTEMİ - PHP KODLARI ÖĞRETİMİ
+================================================================================
+
+Bu dosya, projedeki PHP kodlarının nasıl çalıştığını öğretmek için hazırlanmıştır.
+Her dosya adım adım, örneklerle ve mantığıyla birlikte açıklanmıştır.
+
+================================================================================
+1. TEMEL DOSYALAR (includes klasörü)
+================================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1.1. includes/config.php - Yapılandırma Dosyası
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+NE İŞE YARAR?
+-------------
+Bu dosya, tüm projede kullanılacak sabit değerleri (ayarları) tutar.
+Örneğin: Veritabanı bilgileri, uygulama adı gibi.
+
+KOD AÇIKLAMASI:
+---------------
+
+<?php
+// Genel uygulama ayarları
+
+define('APP_NAME', 'Esa Butik');
+// define() fonksiyonu: Sabit bir değer tanımlar
+// Bu değer projede her yerde APP_NAME olarak kullanılabilir
+// Örnek: echo APP_NAME; → "Esa Butik" yazdırır
+
+// MSSQL bağlantı bilgileri
+define('DB_SERVER', 'localhost\\SQLEXPRESS');
+// Veritabanı sunucusunun adresi
+// localhost = kendi bilgisayarımız
+// \\SQLEXPRESS = SQL Server'ın instance adı
+
+define('DB_NAME', 'ButikDB');
+// Kullanılacak veritabanının adı
+
+define('DB_USER', 'sa');
+// Veritabanı kullanıcı adı
+
+define('DB_PASS', 'sa123');
+// Veritabanı şifresi
+
+ÖĞRENİLEN KAVRAMLAR:
+-------------------
+✓ define() → Sabit değer tanımlama
+✓ Neden kullanılır? → Aynı değerleri her yerde tekrar yazmak yerine
+  bir kere tanımlayıp her yerde kullanabiliriz.
+  Değişiklik yapmak istediğimizde sadece buradan değiştiririz.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1.2. includes/db.php - Veritabanı Bağlantı Dosyası
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+NE İŞE YARAR?
+-------------
+Veritabanına bağlanmayı ve SQL sorgularını çalıştırmayı sağlar.
+Tüm sayfalarda ortak kullanılır.
+
+KOD AÇIKLAMASI:
+---------------
+
+<?php
+require_once __DIR__ . '/config.php';
+// require_once: Dosyayı bir kere yükler (eğer daha önce yüklendiyse tekrar yüklemez)
+// __DIR__ : Bu dosyanın bulunduğu klasörün yolu
+// '/config.php' : config.php dosyasının yolu
+// Sonuç: config.php dosyasındaki ayarları buraya getirir
+
+$connectionOptions = [
+    "Database" => DB_NAME,      // Hangi veritabanına bağlanacağız
+    "Uid"      => DB_USER,      // Kullanıcı adı
+    "PWD"      => DB_PASS,      // Şifre
+    "CharacterSet" => "UTF-8",  // Türkçe karakter desteği
+];
+// Array (dizi) oluşturuyoruz
+// Bu dizi, bağlantı ayarlarını içerir
+
+$conn = sqlsrv_connect(DB_SERVER, $connectionOptions);
+// sqlsrv_connect(): SQL Server'a bağlanır
+// DB_SERVER: Sunucu adresi (config.php'den geliyor)
+// $connectionOptions: Bağlantı ayarları
+// Sonuç: $conn değişkeninde bağlantı bilgisi saklanır
+
+if ($conn === false) {
+    die('Veritabanı bağlantı hatası: ' . print_r(sqlsrv_errors(), true));
+}
+// if: Eğer bağlantı başarısız olduysa
+// === false: Tam olarak false ise (hata var demek)
+// die(): Programı durdurur ve hata mesajı gösterir
+// sqlsrv_errors(): Hata detaylarını getirir
+
+FONKSİYONLAR:
+------------
+
+1. db_query() Fonksiyonu:
+-------------------------
+function db_query($conn, string $sql, array $params = [])
+{
+    $stmt = sqlsrv_query($conn, $sql, $params);
+    // sqlsrv_query(): SQL sorgusunu çalıştırır
+    // $conn: Bağlantı bilgisi
+    // $sql: Çalıştırılacak SQL komutu (örnek: "SELECT * FROM Urunler")
+    // $params: Sorgu parametreleri (güvenlik için)
+    
+    if ($stmt === false) {
+        die('SQL Hatası: ' . print_r(sqlsrv_errors(), true));
+    }
+    // Hata kontrolü
+    
+    return $stmt;
+    // Sonucu döndürür
+}
+
+ÖRNEK KULLANIM:
+--------------
+// Basit sorgu
+$sql = "SELECT * FROM Urunler";
+$stmt = db_query($conn, $sql);
+
+// Parametreli sorgu (güvenlik için)
+$sql = "SELECT * FROM Urunler WHERE UrunID = ?";
+$stmt = db_query($conn, $sql, [5]);
+// ? işareti yerine 5 değeri konur
+// Bu şekilde SQL Injection saldırılarından korunuruz
+
+2. db_fetch_all() Fonksiyonu:
+------------------------------
+function db_fetch_all($stmt): array
+{
+    $rows = [];
+    // Boş bir dizi oluştur
+    
+    while ($row = sqlsrv_fetch_array($stmt, SQLSRV_FETCH_ASSOC)) {
+        $rows[] = $row;
+    }
+    // while: Döngü - Tüm satırları tek tek oku
+    // sqlsrv_fetch_array(): Bir satırı dizi olarak getir
+    // SQLSRV_FETCH_ASSOC: Sütun adlarıyla erişim (örn: $row['UrunAdi'])
+    // $rows[] = $row: Her satırı $rows dizisine ekle
+    
+    sqlsrv_free_stmt($stmt);
+    // Belleği temizle
+    
+    return $rows;
+    // Tüm satırları içeren diziyi döndür
+}
+
+ÖRNEK KULLANIM:
+--------------
+$sql = "SELECT UrunID, UrunAdi FROM Urunler";
+$stmt = db_query($conn, $sql);
+$urunler = db_fetch_all($stmt);
+
+// Sonuç:
+// $urunler = [
+//     ['UrunID' => 1, 'UrunAdi' => 'Elbise'],
+//     ['UrunID' => 2, 'UrunAdi' => 'Pantolon'],
+// ]
+
+ÖĞRENİLEN KAVRAMLAR:
+-------------------
+✓ require_once → Dosya yükleme
+✓ Array (Dizi) → Birden fazla değeri saklama
+✓ Function (Fonksiyon) → Tekrar kullanılabilir kod bloğu
+✓ SQL Injection → Güvenlik açığı (parametreli sorgu ile önlenir)
+✓ while döngüsü → Koşul sağlandığı sürece tekrarla
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1.3. includes/auth.php - Kimlik Doğrulama Dosyası
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+NE İŞE YARAR?
+-------------
+Kullanıcı giriş kontrolü, yetki kontrolü gibi işlemleri yapar.
+
+KOD AÇIKLAMASI:
+---------------
+
+1. isLoggedIn() Fonksiyonu:
+---------------------------
+function isLoggedIn(): bool
+{
+    return isset($_SESSION['user']);
+}
+// isset(): Bir değişkenin tanımlı olup olmadığını kontrol eder
+// $_SESSION['user']: Oturumda kullanıcı bilgisi var mı?
+// return: Sonucu döndür (true veya false)
+
+ÖRNEK:
+------
+if (isLoggedIn()) {
+    echo "Hoş geldiniz!";
+} else {
+    echo "Lütfen giriş yapın!";
+}
+
+2. requireLogin() Fonksiyonu:
+------------------------------
+function requireLogin(): void
+{
+    if (!isLoggedIn()) {
+        header("Location: login.php");
+        exit;
+    }
+}
+// !isLoggedIn(): Giriş yapılmamışsa
+// header(): Yönlendirme yapar (login.php'ye gönderir)
+// exit: Programı durdurur (güvenlik için)
+
+ÖRNEK KULLANIM:
+--------------
+// Sayfanın başında:
+requireLogin();
+// Eğer kullanıcı giriş yapmamışsa, login.php'ye yönlendirilir
+
+3. hasRole() Fonksiyonu:
+------------------------
+function hasRole(string $roleName): bool
+{
+    if (!isLoggedIn()) {
+        return false;
+    }
+    // Giriş yapılmamışsa false döndür
+    
+    return strtolower($_SESSION['user']['RolAdi'] ?? '') === strtolower($roleName);
+    // $_SESSION['user']['RolAdi']: Kullanıcının rolü
+    // strtolower(): Küçük harfe çevir (karşılaştırma için)
+    // ?? '': Eğer yoksa boş string kullan
+    // ===: Tam eşitlik kontrolü
+}
+
+ÖRNEK:
+------
+if (hasRole('Yönetici')) {
+    echo "Yönetici paneline erişebilirsiniz";
+}
+
+4. login() Fonksiyonu:
+----------------------
+function login($conn, string $username, string $password)
+{
+    $sql = "SELECT u.KullaniciID, u.KullaniciAdi, u.AdSoyad, u.Sifre, r.RolAdi
+            FROM Kullanicilar u
+            JOIN Roller r ON r.RolID = u.RolID
+            WHERE u.KullaniciAdi = ? AND u.Aktif = 1";
+    // JOIN: İki tabloyu birleştir
+    // WHERE: Koşul (kullanıcı adı eşleşmeli ve aktif olmalı)
+    // ?: Parametre (güvenlik için)
+    
+    $stmt = db_query($conn, $sql, [$username]);
+    // Sorguyu çalıştır
+    
+    $user = sqlsrv_fetch_array($stmt, SQLSRV_FETCH_ASSOC);
+    // Bir satır getir
+    
+    sqlsrv_free_stmt($stmt);
+    // Belleği temizle
+    
+    if (!$user) {
+        return false;
+    }
+    // Kullanıcı bulunamadıysa false döndür
+    
+    if ($user['Sifre'] === $password) {
+        unset($user['Sifre']);
+        return $user;
+    }
+    // Şifre doğruysa, şifreyi kaldır ve kullanıcı bilgisini döndür
+    // unset(): Şifreyi sil (güvenlik için)
+    
+    return false;
+    // Şifre yanlışsa false döndür
+}
+
+ÖĞRENİLEN KAVRAMLAR:
+-------------------
+✓ Session (Oturum) → Kullanıcı bilgilerini saklama
+✓ isset() → Değişken kontrolü
+✓ header() → Yönlendirme
+✓ JOIN → Tablo birleştirme
+✓ Güvenlik → Şifreleri session'da saklamama
+
+================================================================================
+2. ANA SAYFA VE GİRİŞ DOSYALARI
+================================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2.1. login.php - Giriş Sayfası
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+NE İŞE YARAR?
+-------------
+Kullanıcıların sisteme giriş yapmasını sağlar.
+
+KOD AÇIKLAMASI:
+---------------
+
+<?php
+session_start();
+// Session başlat (kullanıcı bilgilerini saklamak için)
+
+require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/auth.php';
+// Gerekli dosyaları yükle
+
+if (isLoggedIn()) {
+    header("Location: index.php");
+    exit;
+}
+// Eğer zaten giriş yapılmışsa, ana sayfaya yönlendir
+
+$error = '';
+// Hata mesajı için değişken
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // $_SERVER['REQUEST_METHOD']: İsteğin türü (GET veya POST)
+    // === 'POST': Form gönderildi mi?
+    
+    $username = trim($_POST['username'] ?? '');
+    // $_POST['username']: Formdan gelen kullanıcı adı
+    // ?? '': Eğer yoksa boş string kullan
+    // trim(): Başındaki ve sonundaki boşlukları temizle
+    
+    $password = $_POST['password'] ?? '';
+    // Formdan gelen şifre
+    
+    if ($username && $password) {
+        // Her ikisi de dolu mu?
+        
+        $user = login($conn, $username, $password);
+        // login() fonksiyonunu çağır
+        
+        if ($user) {
+            // Giriş başarılı mı?
+            
+            $_SESSION['user'] = $user;
+            // Kullanıcı bilgisini session'a kaydet
+            
+            header("Location: index.php");
+            // Ana sayfaya yönlendir
+            
+            exit;
+            // Programı durdur
+        } else {
+            $error = 'Kullanıcı adı veya şifre hatalı.';
+            // Hata mesajı ayarla
+        }
+    } else {
+        $error = 'Lütfen tüm alanları doldurun.';
+    }
+}
+?>
+
+HTML KISMI:
+-----------
+<form method="POST">
+    <!-- method="POST": Form gönderildiğinde POST isteği yapılır -->
+    
+    <input type="text" name="username" required>
+    <!-- name="username": PHP'de $_POST['username'] olarak erişilir -->
+    <!-- required: Zorunlu alan -->
+    
+    <input type="password" name="password" required>
+    
+    <button type="submit">Giriş Yap</button>
+    <!-- type="submit": Formu gönderir -->
+</form>
+
+<?php if ($error): ?>
+    <div class="alert"><?= htmlspecialchars($error) ?></div>
+    <!-- htmlspecialchars(): XSS saldırılarını önler -->
+    <!-- <?= ... ?>: echo kısa yazımı -->
+<?php endif; ?>
+
+ÖĞRENİLEN KAVRAMLAR:
+-------------------
+✓ $_POST → Form verilerini alma
+✓ $_SERVER → Sunucu bilgileri
+✓ trim() → Boşluk temizleme
+✓ htmlspecialchars() → XSS koruması
+✓ Form işleme → POST ile veri gönderme
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2.2. index.php - Ana Sayfa
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+NE İŞE YARAR?
+-------------
+Kullanıcılara ürünleri gösterir, sepete ekleme işlemi yapar.
+
+ÖNEMLİ KISIMLAR:
+----------------
+
+1. Sepete Ekleme İşlemi:
+------------------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_to_cart'])) {
+    // Form gönderildi ve "add_to_cart" butonuna tıklandı mı?
+    
+    $urunID = (int)$_POST['urun_id'];
+    // (int): Tam sayıya çevir (güvenlik için)
+    
+    $urunAdi = $_POST['urun_adi'];
+    $fiyat = (float)$_POST['fiyat'];
+    // (float): Ondalıklı sayıya çevir
+    
+    if (!isset($_SESSION['cart'])) {
+        $_SESSION['cart'] = [];
+    }
+    // Sepet yoksa, boş bir dizi oluştur
+    
+    $found = false;
+    foreach ($_SESSION['cart'] as &$item) {
+        // &$item: Referans ile (değişiklik yapabilmek için)
+        // foreach: Dizideki her eleman için döngü
+        
+        if ($item['urun_id'] == $urunID) {
+            $item['miktar']++;
+            // Ürün zaten sepette varsa, miktarını artır
+            $found = true;
+            break;
+            // Döngüden çık
+        }
+    }
+    
+    if (!$found) {
+        $_SESSION['cart'][] = [
+            'urun_id' => $urunID,
+            'urun_adi' => $urunAdi,
+            'fiyat' => $fiyat,
+            'gorsel' => $gorsel,
+            'miktar' => 1
+        ];
+        // Ürün sepette yoksa, yeni ekle
+    }
+}
+
+AÇIKLAMA:
+--------
+✓ Session'da sepet bilgisi tutulur
+✓ Aynı ürün tekrar eklenirse miktar artar
+✓ Her ürün için: ID, ad, fiyat, görsel, miktar saklanır
+
+2. Veritabanından Ürün Çekme:
+------------------------------
+$sql = "SELECT TOP 16 u.UrunID, u.UrunAdi, u.SatisFiyati, u.GorselYolu, k.KategoriAdi
+        FROM Urunler u
+        LEFT JOIN Kategoriler k ON k.KategoriID = u.KategoriID
+        LEFT JOIN Stoklar s ON s.UrunID = u.UrunID
+        WHERE u.Aktif = 1 AND ISNULL(s.Miktar, 0) > 0
+        ORDER BY NEWID()";
+// TOP 16: İlk 16 kayıt
+// LEFT JOIN: Sol tablodaki tüm kayıtları getir (eşleşmese bile)
+// ISNULL(): NULL ise 0 kullan
+// ORDER BY NEWID(): Rastgele sırala
+
+$stmt = db_query($conn, $sql);
+$products = db_fetch_all($stmt);
+// Sorguyu çalıştır ve sonuçları al
+
+3. Ürünleri Gruplara Ayırma:
+-----------------------------
+$slides = array_chunk($products, 4);
+// array_chunk(): Diziyi belirli sayıda parçalara böl
+// Her slide'da 4 ürün olacak
+
+ÖRNEK:
+------
+$products = [1, 2, 3, 4, 5, 6, 7, 8];
+$slides = array_chunk($products, 4);
+// Sonuç:
+// $slides = [
+//     [1, 2, 3, 4],
+//     [5, 6, 7, 8]
+// ]
+
+ÖĞRENİLEN KAVRAMLAR:
+-------------------
+✓ Session ile veri saklama
+✓ foreach döngüsü
+✓ Referans ile dizi değiştirme (&)
+✓ LEFT JOIN
+✓ array_chunk()
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2.3. dashboard.php - Yönetim Paneli
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+NE İŞE YARAR?
+-------------
+Yönetici ve kasiyerler için istatistikler ve hızlı erişim sağlar.
+
+ÖNEMLİ KISIMLAR:
+----------------
+
+1. İstatistik Sorguları:
+------------------------
+$sqlBugun = "SELECT COUNT(*) AS SatisSayisi, SUM(NetTutar) AS Ciro
+             FROM Satislar
+             WHERE CAST(SatisTarihi AS DATE) = CAST(GETDATE() AS DATE)";
+// COUNT(*): Kayıt sayısı
+// SUM(): Toplam
+// CAST(... AS DATE): Tarih formatına çevir
+// GETDATE(): Bugünün tarihi
+
+$stmtBugun = db_query($conn, $sqlBugun);
+$bugun = sqlsrv_fetch_array($stmtBugun, SQLSRV_FETCH_ASSOC);
+// Tek bir satır getir (toplam değerler)
+
+AÇIKLAMA:
+--------
+✓ COUNT(): Kaç satış yapıldı?
+✓ SUM(): Toplam tutar ne kadar?
+✓ CAST(): Tarih karşılaştırması için format değiştirme
+
+2. Kritik Stok Kontrolü:
+------------------------
+$sqlKritik = "SELECT COUNT(*) AS Sayi
+              FROM Urunler u
+              LEFT JOIN Stoklar s ON s.UrunID = u.UrunID
+              WHERE u.Aktif = 1 AND ISNULL(s.Miktar, 0) <= u.KritikStok";
+// Stok miktarı, kritik stok seviyesinden az veya eşit olan ürünler
+
+ÖĞRENİLEN KAVRAMLAR:
+-------------------
+✓ COUNT() ve SUM() fonksiyonları
+✓ Tarih karşılaştırması
+✓ Koşullu sorgular
+
+================================================================================
+3. ÜRÜN YÖNETİMİ
+================================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3.1. products.php - Ürün Listesi
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ÖNEMLİ ÖZELLİKLER:
+------------------
+
+1. Filtreleme Sistemi:
+----------------------
+$kategoriID = isset($_GET['kategori']) ? (int)$_GET['kategori'] : 0;
+// $_GET: URL'den gelen parametreler
+// isset(): Değişken var mı?
+// ? : : Üçlü operatör (kısa if-else)
+// Eğer $_GET['kategori'] varsa değerini al, yoksa 0 kullan
+
+$sql = "SELECT ... WHERE u.Aktif = 1";
+$params = [];
+
+if ($kategoriID > 0) {
+    $sql .= " AND u.KategoriID = ?";
+    $params[] = $kategoriID;
+}
+// .= : String'e ekleme
+// $params[]: Diziye eleman ekleme
+
+AÇIKLAMA:
+--------
+✓ Dinamik SQL sorgusu oluşturma
+✓ Parametreli sorgu ile güvenlik
+✓ Filtreler birleştirilerek sorgu oluşturulur
+
+2. Arama Fonksiyonu:
+--------------------
+if (!empty($arama)) {
+    $sql .= " AND u.UrunAdi LIKE ?";
+    $params[] = "%" . $arama . "%";
+}
+// LIKE: Benzer arama
+// %: Herhangi bir karakter (başta, sonda, ortada)
+// Örnek: "elbise" aranırsa → "%elbise%" → "Siyah Elbise" bulunur
+
+3. Sıralama:
+------------
+switch ($siralama) {
+    case 'fiyat-artan':
+        $sql .= " ORDER BY u.SatisFiyati ASC";
+        break;
+    case 'fiyat-azalan':
+        $sql .= " ORDER BY u.SatisFiyati DESC";
+        break;
+    default:
+        $sql .= " ORDER BY u.UrunID DESC";
+}
+// switch: Çoklu koşul kontrolü
+// ASC: Artan sıralama
+// DESC: Azalan sıralama
+
+ÖĞRENİLEN KAVRAMLAR:
+-------------------
+✓ $_GET ile URL parametreleri
+✓ Dinamik SQL sorgusu
+✓ LIKE ile arama
+✓ switch-case yapısı
+✓ ORDER BY ile sıralama
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3.2. product_add.php - Yeni Ürün Ekleme
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ÖNEMLİ KISIMLAR:
+----------------
+
+1. Dosya Yükleme (Görsel):
+--------------------------
+if (isset($_FILES['gorsel']) && $_FILES['gorsel']['error'] === UPLOAD_ERR_OK) {
+    // $_FILES: Yüklenen dosya bilgileri
+    // ['error']: Hata kodu (UPLOAD_ERR_OK = başarılı)
+    
+    $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    // İzin verilen dosya türleri
+    
+    $fileType = $_FILES['gorsel']['type'];
+    $fileSize = $_FILES['gorsel']['size'];
+    
+    if (in_array($fileType, $allowedTypes) && $fileSize <= $maxSize) {
+        // in_array(): Dizide var mı?
+        
+        $extension = pathinfo($_FILES['gorsel']['name'], PATHINFO_EXTENSION);
+        // Dosya uzantısını al (jpg, png, vb.)
+        
+        $fileName = 'urun_' . time() . '_' . uniqid() . '.' . strtolower($extension);
+        // time(): Şu anki zaman (saniye cinsinden)
+        // uniqid(): Benzersiz ID
+        // Örnek: urun_1234567890_abc123.jpg
+        
+        $uploadPath = __DIR__ . '/uploads/' . $fileName;
+        // Dosyanın kaydedileceği yol
+        
+        if (move_uploaded_file($_FILES['gorsel']['tmp_name'], $uploadPath)) {
+            // move_uploaded_file(): Geçici dosyayı kalıcı yere taşı
+            // ['tmp_name']: Geçici dosya yolu
+            $gorselYolu = 'uploads/' . $fileName;
+        }
+    }
+}
+
+AÇIKLAMA:
+--------
+✓ $_FILES ile dosya yükleme
+✓ Dosya tipi ve boyut kontrolü
+✓ Güvenli dosya adı oluşturma
+✓ move_uploaded_file() ile kaydetme
+
+2. Veritabanına Kaydetme:
+--------------------------
+$sqlInsert = "INSERT INTO Urunler (Barkod, UrunAdi, ...)
+              OUTPUT INSERTED.UrunID
+              VALUES (?, ?, ...)";
+// OUTPUT INSERTED.UrunID: Yeni eklenen kaydın ID'sini döndür
+
+$stmtInsert = sqlsrv_query($conn, $sqlInsert, [...]);
+$row = sqlsrv_fetch_array($stmtInsert, SQLSRV_FETCH_ASSOC);
+$urunID = $row['UrunID'];
+// Yeni eklenen ürünün ID'sini al
+
+// Stok kaydı oluştur
+$sqlStok = "INSERT INTO Stoklar (UrunID, Miktar) VALUES (?, ?)";
+sqlsrv_query($conn, $sqlStok, [$urunID, $stokMiktari]);
+
+AÇIKLAMA:
+--------
+✓ INSERT INTO: Yeni kayıt ekleme
+✓ OUTPUT: Yeni eklenen kaydın bilgilerini alma
+✓ İlişkili tablolara kayıt ekleme (Stoklar)
+
+ÖĞRENİLEN KAVRAMLAR:
+-------------------
+✓ $_FILES ile dosya yükleme
+✓ Dosya güvenliği
+✓ INSERT INTO sorgusu
+✓ OUTPUT ile ID alma
+✓ İlişkili kayıt ekleme
+
+================================================================================
+4. SATIŞ İŞLEMLERİ
+================================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4.1. cart.php - Sepet Sayfası
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ÖNEMLİ KISIMLAR:
+----------------
+
+1. Sepet İşlemleri:
+-------------------
+// Miktarı güncelle
+if (isset($_POST['update_quantity'])) {
+    $urunID = (int)$_POST['urun_id'];
+    $newQty = (int)$_POST['quantity'];
+    
+    foreach ($_SESSION['cart'] as $key => &$item) {
+        // $key: Dizi indeksi
+        if ($item['urun_id'] == $urunID) {
+            if ($newQty <= 0) {
+                unset($_SESSION['cart'][$key]);
+                // Ürünü sepetten kaldır
+                $_SESSION['cart'] = array_values($_SESSION['cart']);
+                // Dizi indekslerini yeniden düzenle
+            } else {
+                $item['miktar'] = $newQty;
+                // Miktarı güncelle
+            }
+            break;
+        }
+    }
+}
+
+AÇIKLAMA:
+--------
+✓ Session'daki diziyi güncelleme
+✓ unset() ile eleman silme
+✓ array_values() ile indeks düzenleme
+
+2. Satışı Tamamlama:
+--------------------
+if (isset($_POST['complete_sale'])) {
+    $cart = $_SESSION['cart'] ?? [];
+    
+    // Stok kontrolü
+    foreach ($cart as $item) {
+        $sqlStok = "SELECT ISNULL(s.Miktar, 0) AS StokMiktari 
+                    FROM Stoklar s 
+                    WHERE s.UrunID = ?";
+        $stmtStok = db_query($conn, $sqlStok, [$item['urun_id']]);
+        $rowStok = sqlsrv_fetch_array($stmtStok, SQLSRV_FETCH_ASSOC);
+        
+        if ($rowStok['StokMiktari'] < $item['miktar']) {
+            $message = 'Yetersiz stok!';
+            break;
+        }
+    }
+    
+    // Satış kaydı
+    $sqlSatis = "INSERT INTO Satislar (MusteriID, KasiyerID, ToplamTutar, IndirimTutar)
+                 OUTPUT INSERTED.SatisID
+                 VALUES (?, ?, ?, ?)";
+    // Satış kaydı oluştur ve ID'sini al
+    
+    // Her ürün için detay kaydı
+    foreach ($cart as $item) {
+        // Satış detayı ekle
+        $sqlDetay = "INSERT INTO SatisDetaylari (SatisID, UrunID, Miktar, BirimFiyat)
+                     VALUES (?, ?, ?, ?)";
+        
+        // Stok düş
+        $sqlStokUpdate = "UPDATE Stoklar SET Miktar = Miktar - ? WHERE UrunID = ?";
+        // UPDATE: Güncelleme sorgusu
+        
+        // Stok hareketi kaydet
+        $sqlHareket = "INSERT INTO StokHareketleri (UrunID, Miktar, HareketTuruID, ...)
+                       VALUES (?, ?, 1, ...)";
+        // Hareket türü 1 = SATIS
+    }
+    
+    $_SESSION['cart'] = [];
+    // Sepeti temizle
+}
+
+AÇIKLAMA:
+--------
+✓ Stok kontrolü yapma
+✓ Transaction mantığı (birden fazla işlem)
+✓ UPDATE sorgusu ile stok güncelleme
+✓ İlişkili kayıtlar oluşturma
+
+ÖĞRENİLEN KAVRAMLAR:
+-------------------
+✓ Stok kontrolü
+✓ UPDATE sorgusu
+✓ Transaction mantığı
+✓ İlişkili kayıtlar
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4.2. sales_new.php - Hızlı Satış
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ÖNEMLİ KISIM:
+-------------
+
+Satış İşlemi:
+-------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $urunID = (int)$_POST['urun_id'];
+    $miktar = (int)$_POST['miktar'];
+    
+    // Ürün bilgisi ve stok kontrolü
+    $sqlU = "SELECT u.SatisFiyati, ISNULL(s.Miktar, 0) AS StokMiktari
+             FROM Urunler u
+             LEFT JOIN Stoklar s ON s.UrunID = u.UrunID
+             WHERE u.UrunID = ?";
+    $urun = sqlsrv_fetch_array(db_query($conn, $sqlU, [$urunID]), SQLSRV_FETCH_ASSOC);
+    
+    if ($urun['StokMiktari'] < $miktar) {
+        $message = 'Yetersiz stok!';
+    } else {
+        // Satış kaydı
+        $sqlSatis = "INSERT INTO Satislar (...) VALUES (...)";
+        // Satış ID'sini al
+        $sqlID = "SELECT SCOPE_IDENTITY() AS SatisID";
+        // SCOPE_IDENTITY(): Son eklenen ID'yi getir
+        
+        // Detay kaydı
+        // Stok güncelle
+        // Hareket kaydı
+    }
+}
+
+AÇIKLAMA:
+--------
+✓ SCOPE_IDENTITY() ile ID alma
+✓ Tek ürün satışı
+✓ Hızlı satış işlemi
+
+================================================================================
+5. JAVASCRIPT İLE ETKİLEŞİM
+================================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+5.1. AJAX ile Sepete Ekleme
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+KOD:
+----
+document.querySelectorAll('.add-cart-form').forEach(form => {
+    // Tüm "add-cart-form" class'ına sahip formları bul
+    
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        // Formun normal gönderilmesini engelle
+        
+        const formData = new FormData(this);
+        // Form verilerini al
+        
+        fetch('products.php', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        // fetch(): AJAX isteği gönder
+        // XMLHttpRequest: AJAX isteği olduğunu belirt
+        
+        .then(res => res.json())
+        // Yanıtı JSON olarak al
+        
+        .then(data => {
+            if (data.success) {
+                // Başarılı ise
+                btn.textContent = '✓ Eklendi';
+                // Buton metnini değiştir
+                
+                // Sepet sayacını güncelle
+                const cartBadge = document.querySelector('.cart-badge');
+                if (cartBadge) {
+                    cartBadge.textContent = data.cartCount;
+                }
+            }
+        });
+    });
+});
+
+PHP TARAFI:
+-----------
+if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && 
+    strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
+    // AJAX isteği mi?
+    
+    header('Content-Type: application/json');
+    // JSON formatında yanıt gönder
+    
+    echo json_encode(['success' => true, 'cartCount' => $count]);
+    // JSON formatında veri döndür
+    exit;
+}
+
+AÇIKLAMA:
+--------
+✓ AJAX: Sayfa yenilenmeden işlem yapma
+✓ fetch() API
+✓ JSON veri formatı
+✓ FormData ile veri gönderme
+
+ÖĞRENİLEN KAVRAMLAR:
+-------------------
+✓ AJAX
+✓ fetch() API
+✓ JSON
+✓ Event listener
+✓ DOM manipülasyonu
+
+================================================================================
+6. ÖNEMLİ PHP KAVRAMLARI ÖZET
+================================================================================
+
+1. DEĞİŞKENLER:
+--------------
+$degisken = "değer";
+$sayi = 123;
+$dizi = [1, 2, 3];
+$coklu = ['ad' => 'Ali', 'yas' => 25];
+
+2. KOŞULLAR:
+------------
+if ($kosul) {
+    // Yapılacak işlem
+} else {
+    // Alternatif
+}
+
+3. DÖNGÜLER:
+------------
+// for döngüsü
+for ($i = 0; $i < 10; $i++) {
+    echo $i;
+}
+
+// foreach döngüsü
+foreach ($dizi as $eleman) {
+    echo $eleman;
+}
+
+// while döngüsü
+while ($kosul) {
+    // İşlem
+}
+
+4. FONKSİYONLAR:
+----------------
+function fonksiyonAdi($parametre) {
+    return $sonuc;
+}
+
+5. DİZİLER:
+-----------
+$dizi = [1, 2, 3];
+$dizi[] = 4; // Eleman ekle
+$dizi['anahtar'] = 'değer'; // Anahtarlı dizi
+
+6. SESSION:
+-----------
+session_start(); // Başlat
+$_SESSION['anahtar'] = 'değer'; // Kaydet
+$deger = $_SESSION['anahtar']; // Oku
+unset($_SESSION['anahtar']); // Sil
+
+7. FORM İŞLEME:
+---------------
+// GET ile
+$deger = $_GET['parametre'];
+
+// POST ile
+$deger = $_POST['parametre'];
+
+// Dosya yükleme
+$dosya = $_FILES['dosya'];
+
+8. SQL SORGULARI:
+-----------------
+// SELECT: Veri okuma
+SELECT * FROM Tablo WHERE kosul
+
+// INSERT: Veri ekleme
+INSERT INTO Tablo (sutun1, sutun2) VALUES (deger1, deger2)
+
+// UPDATE: Veri güncelleme
+UPDATE Tablo SET sutun = deger WHERE kosul
+
+// DELETE: Veri silme
+DELETE FROM Tablo WHERE kosul
+
+9. GÜVENLİK:
+------------
+✓ Parametreli sorgu kullan (? işareti)
+✓ htmlspecialchars() ile XSS koruması
+✓ (int), (float) ile tip dönüşümü
+✓ Şifreleri session'da saklama
+✓ Dosya tipi kontrolü
+
+10. HATA YÖNETİMİ:
+------------------
+try {
+    // Kod
+} catch (Exception $e) {
+    // Hata durumu
+}
+
+if ($kosul) {
+    // Başarılı
+} else {
+    // Hata mesajı
+}
+
+================================================================================
+7. PRATİK ÖRNEKLER
+================================================================================
+
+ÖRNEK 1: Basit Veri Çekme
+--------------------------
+$sql = "SELECT UrunAdi, SatisFiyati FROM Urunler WHERE UrunID = ?";
+$stmt = db_query($conn, $sql, [5]);
+$urun = sqlsrv_fetch_array($stmt, SQLSRV_FETCH_ASSOC);
+echo $urun['UrunAdi']; // Ürün adını yazdır
+
+ÖRNEK 2: Döngü ile Liste
+--------------------------
+$sql = "SELECT * FROM Urunler";
+$stmt = db_query($conn, $sql);
+$urunler = db_fetch_all($stmt);
+
+foreach ($urunler as $urun) {
+    echo $urun['UrunAdi'] . " - " . $urun['SatisFiyati'] . " TL<br>";
+}
+
+ÖRNEK 3: Form İşleme
+---------------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $ad = trim($_POST['ad']);
+    $fiyat = (float)$_POST['fiyat'];
+    
+    if ($ad && $fiyat > 0) {
+        $sql = "INSERT INTO Urunler (UrunAdi, SatisFiyati) VALUES (?, ?)";
+        db_query($conn, $sql, [$ad, $fiyat]);
+        echo "Başarılı!";
+    }
+}
+
+ÖRNEK 4: Session Kullanımı
+---------------------------
+session_start();
+
+// Kaydet
+$_SESSION['kullanici'] = 'Ali';
+
+// Oku
+$kullanici = $_SESSION['kullanici'];
+
+// Kontrol et
+if (isset($_SESSION['kullanici'])) {
+    echo "Hoş geldin " . $_SESSION['kullanici'];
+}
+
+ÖRNEK 5: Koşullu İşlem
+----------------------
+$yas = 20;
+
+if ($yas >= 18) {
+    echo "Reşit";
+} elseif ($yas >= 13) {
+    echo "Genç";
+} else {
+    echo "Çocuk";
+}
+
+================================================================================
+SONUÇ
+================================================================================
+
+Bu projede öğrendikleriniz:
+✓ PHP temelleri
+✓ Veritabanı işlemleri
+✓ Session yönetimi
+✓ Form işleme
+✓ Güvenlik önlemleri
+✓ AJAX kullanımı
+✓ Dosya yükleme
+✓ SQL sorguları
+
+Pratik yaparak bu konuları pekiştirebilirsiniz!
+
+================================================================================
+
